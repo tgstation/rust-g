@@ -89,7 +89,7 @@ fn date_adjustment(date: &str, format: &str, adjustment: &str) -> Option<String>
 }
 
 byond_fn!(
-    fn convert_format(date, old_format, new_format) {
+    fn convert_date_format(date, old_format, new_format) {
         format_conversion(date, old_format, new_format)
     }
 );
