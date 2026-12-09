@@ -74,7 +74,6 @@ byond_fn!(
     fn adjust_date(date, format, adjustment) {
         date_adjustment(date, format, adjustment)
     }
-
 );
 
 fn date_adjustment(date: &str, format: &str, adjustment: &str) -> Option<String> {
