@@ -78,9 +78,9 @@ byond_fn!(
 );
 
 fn date_adjustment(date: &str, format: &str, adjustment: &str) -> Option<String> {
-    let offset_seconds: TimeDelta = TimeDelta::try_milliseconds(offset.parse::<i32>().ok()?*100).ok()?;
+    let offset_seconds: TimeDelta = TimeDelta::try_milliseconds(adjustment.parse::<i64>().ok()?*100)?;
     let datetime: DateTime<FixedOffset> = DateTime::parse_from_str(date, format).ok()?;
-    let adjusted_datetime: DateTime<FixedOffset> = datetime.checked_add_signed(offset_seconds).ok()?;
+    let adjusted_datetime: DateTime<FixedOffset> = datetime.checked_add_signed(offset_seconds)?;
     Some(
         adjusted_datetime
             .format(format)
