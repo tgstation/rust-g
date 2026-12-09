@@ -1,4 +1,4 @@
-use chrono::{FixedOffset, Local, Utc};
+use chrono::{DateTime, FixedOffset, Local, Utc, TimeDelta};
 use std::{
     cell::RefCell,
     collections::hash_map::{Entry, HashMap},
@@ -68,4 +68,37 @@ fn format_timestamp(format: &str, offset: &str) -> Option<String> {
                 .to_string(),
         )
     }
+}
+
+byond_fn!(
+    fn adjust_date(date, format, adjustment) {
+        date_adjustment(date, format, adjustment)
+    }
+    
+);
+
+fn date_adjustment(date: &str, format: &str, adjustment: &str) -> Option<String> {
+    let offset_seconds: TimeDelta = TimeDelta::try_milliseconds(offset.parse::<i32>().ok()?*100).ok()?;
+    let datetime: DateTime<FixedOffset> = DateTime::parse_from_str(date, format).ok()?;
+    let adjusted_datetime: DateTime<FixedOffset> = datetime.checked_add_signed(offset_seconds).ok()?;
+    Some(
+        adjusted_datetime
+            .format(format)
+            .to_string(),
+    )
+}
+
+byond_fn!(
+    fn convert_format(date, old_format, new_format) {
+        format_conversion(date, old_format, new_format)
+    }
+);
+
+fn format_conversion(date: &str, old_format: &str, new_format: &str) -> Option<String> {
+    let datetime = DateTime::parse_from_str(date, old_format).ok()?;
+    Some(
+        datetime
+            .format(new_format)
+            .to_string()
+    )
 }
