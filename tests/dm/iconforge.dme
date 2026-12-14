@@ -721,10 +721,27 @@
 	if(res != "OK")
 		world.log << "runtime error: Error loading GAGS config rsc/iconforge_gags_reference_config.json: [res]"
 
-	res = rustg_iconforge_load_gags_config("iconforge_gags_config", rustg_file_read("rsc/iconforge_gags_config.json"), "rsc/iconforge_tests.dmi")
+	var/config = rustg_file_read("rsc/iconforge_gags_config.json")
+	res = rustg_iconforge_load_gags_config("iconforge_gags_config", config, "rsc/iconforge_tests.dmi")
 	if(res != "OK")
 		world.log << "runtime error: Error loading GAGS config rsc/iconforge_gags_config.json: [res]"
 
 	res = rustg_iconforge_gags("iconforge_gags_config", "#ffffff", "tmp/iconforge_gags_rustg.dmi")
 	if(res != "OK")
 		world.log << "runtime error: Error generating GAGS icon: [res]"
+
+	var/job = rustg_iconforge_load_gags_config_async("shutdown", config, "rsc/iconforge_tests.dmi")
+	// Verify that DM can still read a job result after shutdown.
+	if(!stop_rustg())
+		return
+	res = rustg_iconforge_check(job)
+	if(res != "OK")
+		world.log << "runtime error: GAGS config job after shutdown returned [res]"
+		return
+
+	job = rustg_iconforge_gags_async("shutdown", "#ffffff", "tmp/iconforge_gags_shutdown.dmi")
+	if(!stop_rustg())
+		return
+	res = rustg_iconforge_check(job)
+	if(res != "OK")
+		world.log << "runtime error: GAGS generation after shutdown returned [res]"

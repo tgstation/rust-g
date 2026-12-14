@@ -95,6 +95,12 @@ byond_fn!(
     }
 );
 
+byond_fn!(
+    fn rustg_shutdown(timeout_seconds) {
+        Some(crate::shutdown::poll(timeout_seconds))
+    }
+);
+
 /// Print any panics before exiting.
 pub fn set_panic_hook() {
     SET_HOOK.call_once(|| {
@@ -167,4 +173,48 @@ where
             ))
         }
     }
+}
+
+#[cfg(all(test, feature = "jobs", feature = "rayon"))]
+#[test]
+fn shutdown_joins_late_rayon_work_even_after_a_panic() {
+    use crate::{jobs, parallel, shutdown};
+    use std::{
+        sync::{Arc, mpsc},
+        time::Duration,
+    };
+
+    let (release, wait) = mpsc::channel();
+    let token = Arc::new(());
+    let worker = Arc::downgrade(&token);
+    let id = jobs::start(move || {
+        wait.recv_timeout(Duration::from_secs(5)).unwrap();
+        parallel::run(move || {
+            thread_local! {
+                static TOKEN: RefCell<Option<Arc<()>>> = const { RefCell::new(None) };
+            }
+            TOKEN.set(Some(token));
+        })
+        .unwrap();
+        "result".to_owned()
+    });
+    let panic_id = jobs::start(|| panic!("job failed"));
+    assert_eq!(shutdown::poll(""), "Pending");
+    assert_eq!(shutdown::poll("0"), "Timed out");
+    assert!(parallel::run(|| ()).is_err());
+    assert_eq!(jobs::check(&id), "NO RESULTS YET");
+    assert_eq!(jobs::start(String::new), "SHUTTING DOWN");
+    #[cfg(any(feature = "http", feature = "redis_pubsub"))]
+    assert!(jobs::start_background(|| {}).is_err());
+
+    release.send(()).unwrap();
+    assert_eq!(shutdown::wait_for_shutdown(), "Worker panicked");
+    assert!(worker.upgrade().is_none(), "Rayon thread locals survived");
+    assert_eq!(jobs::check(&id), "result");
+    assert_eq!(jobs::check(&id), "NO SUCH JOB");
+    assert_eq!(jobs::check(&panic_id), "JOB PANICKED");
+
+    assert_eq!(shutdown::wait_for_shutdown(), "Ok");
+    parallel::run(|| assert!(rayon::current_thread_index().is_some())).unwrap();
+    assert_eq!(shutdown::wait_for_shutdown(), "Ok");
 }

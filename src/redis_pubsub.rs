@@ -1,7 +1,6 @@
 use redis::{Client, Commands, RedisError};
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::thread;
 use std::time::Duration;
 
 const ERROR_CHANNEL: &str = "RUSTG_REDIS_ERROR_CHANNEL";
@@ -61,11 +60,8 @@ fn handle_redis_inner(
         } {
             let chan = msg.get_channel_name().to_owned();
             let data: String = msg.get_payload().unwrap_or_default();
-            if let Err(flume::TrySendError::Disconnected(_)) =
-                out.try_send(PubSubResponse::Message(chan, data))
-            {
-                return Ok(()); // If no one wants to receive any more messages from us, we exit this thread
-            }
+            // After a reconnect, the old worker must still publish queued messages.
+            let _ = out.try_send(PubSubResponse::Message(chan, data));
         }
     }
 }
@@ -85,20 +81,15 @@ fn connect(addr: &str) -> Result<(), RedisError> {
     let _ = client.get_connection_with_timeout(Duration::from_secs(1))?;
     let (c_sender, c_receiver) = flume::bounded(1000);
     let (o_sender, o_receiver) = flume::bounded(1000);
-    REQUEST_SENDER.with(|cell| cell.replace(Some(c_sender)));
-    RESPONSE_RECEIVER.with(|cell| cell.replace(Some(o_receiver)));
-    thread::spawn(|| handle_redis(client, c_receiver, o_sender));
+    crate::jobs::start_background(|| handle_redis(client, c_receiver, o_sender))?;
+    REQUEST_SENDER.set(Some(c_sender));
+    RESPONSE_RECEIVER.set(Some(o_receiver));
     Ok(())
 }
 
-fn disconnect() {
-    // Dropping the sender and receiver will cause the other thread to exit
-    REQUEST_SENDER.with(|cell| {
-        cell.replace(None);
-    });
-    RESPONSE_RECEIVER.with(|cell| {
-        cell.replace(None);
-    });
+pub(crate) fn disconnect() {
+    REQUEST_SENDER.set(None);
+    RESPONSE_RECEIVER.set(None);
 }
 
 // It's lame as hell to use strings as errors, but I don't feel like

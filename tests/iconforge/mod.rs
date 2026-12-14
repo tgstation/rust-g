@@ -15,10 +15,7 @@ use std::{
 #[test]
 fn iconforge() {
     tmp_cleanup();
-    // Generate icons for comparison
     run_dm_tests("iconforge", false);
-    // Compare said icons
-    unsafe { std::env::set_var("RUST_BACKTRACE", "1") };
     let mut differences: Vec<String> = Vec::new();
     for entry in read_dir("tests/dm/tmp/").unwrap().flatten() {
         if let Some(file_name) = entry.file_name().to_str() {
@@ -43,9 +40,6 @@ fn iconforge() {
             }
         }
     }
-    // Compare headless icons with non-headless icons for sanity check
-    unsafe { std::env::set_var("RUST_BACKTRACE", "1") };
-    let mut differences: Vec<String> = Vec::new();
     for entry in read_dir("tests/dm/tmp/").unwrap().flatten() {
         if let Some(file_name) = entry.file_name().to_str() {
             if !file_name.starts_with("iconforge_rustg_") || !file_name.ends_with(".dmi") {
@@ -80,14 +74,16 @@ fn iconforge() {
             "icon tests/dm/tmp/iconforge_valid_headless.dmi differs from tests/dm/tmp/iconforge_valid_headless_copied.dmi:\n{diff}",
         ));
     }
-    // Compare gags icons
-    if let Some(diff) = compare_dmis(
-        Path::new("tests/dm/rsc/iconforge_gags_dm.dmi"),
-        Path::new("tests/dm/tmp/iconforge_gags_rustg.dmi"),
-    ) {
-        differences.push(format!(
-            "icon tests/dm/tmp/iconforge_gags_rustg.dmi differs from tests/dm/rsc/iconforge_gags_dm.dmi:\n{diff}"
-        ));
+    let reference = Path::new("tests/dm/rsc/iconforge_gags_dm.dmi");
+    for name in ["iconforge_gags_rustg.dmi", "iconforge_gags_shutdown.dmi"] {
+        let output = Path::new("tests/dm/tmp").join(name);
+        if let Some(diff) = compare_dmis(reference, &output) {
+            differences.push(format!(
+                "icon {} differs from {}:\n{diff}",
+                output.display(),
+                reference.display()
+            ));
+        }
     }
     if !differences.is_empty() {
         panic!(
