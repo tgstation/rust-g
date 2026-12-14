@@ -88,7 +88,8 @@
 /// Outputs a DMI containing all of the states within the config JSON to output_dmi_path, creating any directories leading up to it if necessary.
 /// Returns "OK" if successful, otherwise, returns a string containing the error.
 #define rustg_iconforge_gags(config_path, colors, output_dmi_path) RUSTG_CALL(RUST_G, "iconforge_gags")("[config_path]", colors, output_dmi_path)
-/// Returns a job_id for use with rustg_iconforge_check()
+/// Returns a job ID for rustg_iconforge_check() or an error message if the job cannot start.
+/// Read each result so rust-g can stop the config workers after the last job.
 #define rustg_iconforge_load_gags_config_async(config_path, config_json, config_icon_path) RUSTG_CALL(RUST_G, "iconforge_load_gags_config_async")("[config_path]", config_json, config_icon_path)
 /// Returns a job_id for use with rustg_iconforge_check()
 #define rustg_iconforge_gags_async(config_path, colors, output_dmi_path) RUSTG_CALL(RUST_G, "iconforge_gags_async")("[config_path]", colors, output_dmi_path)
