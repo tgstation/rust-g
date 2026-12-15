@@ -51,3 +51,26 @@
 
 /// Gets the version of rust_g
 /proc/rustg_get_version() return RUSTG_CALL(RUST_G, "get_version")()
+
+#define RUSTG_SHUTDOWN_PENDING "Pending"
+#define RUSTG_SHUTDOWN_OK "Ok"
+#define RUSTG_SHUTDOWN_PANICKED "Worker panicked"
+#define RUSTG_SHUTDOWN_TIMEOUT "Timed out"
+
+/// Poll once. If the result is RUSTG_SHUTDOWN_PENDING, keep rust-g loaded.
+/proc/rustg_shutdown() return RUSTG_CALL(RUST_G, "rustg_shutdown")()
+
+/// Call this on the BYOND thread that started the jobs.
+/// On timeout, keep rust-g loaded until all workers stop or the process exits.
+/proc/rustg_shutdown_wait(timeout_seconds = 30)
+	if(!isnum(timeout_seconds))
+		timeout_seconds = 30
+	var/deadline = world.time + timeout_seconds * 10
+	while(1)
+		var/status = RUSTG_CALL(RUST_G, "rustg_shutdown")("[timeout_seconds]")
+		if(status != RUSTG_SHUTDOWN_PENDING)
+			return status
+		// Earlier libraries ignore the timeout argument.
+		if(world.time >= deadline)
+			return RUSTG_SHUTDOWN_TIMEOUT
+		sleep(world.tick_lag)

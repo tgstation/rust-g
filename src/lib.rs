@@ -8,9 +8,12 @@
 mod byond;
 #[allow(dead_code)]
 mod error;
+mod shutdown;
 
 #[cfg(feature = "jobs")]
 mod jobs;
+#[cfg(feature = "rayon")]
+mod parallel;
 
 #[cfg(feature = "acreplace")]
 pub mod acreplace;

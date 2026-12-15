@@ -11,7 +11,7 @@ use std::{
 };
 
 byond_fn!(fn worley_generate(region_size, threshold, node_per_region_chance, size, node_min, node_max) {
-    worley_noise(region_size, threshold, node_per_region_chance, size, node_min, node_max).ok()
+    crate::parallel::run(|| worley_noise(region_size, threshold, node_per_region_chance, size, node_min, node_max)).flatten().ok()
 });
 
 const RANGE: usize = 4;

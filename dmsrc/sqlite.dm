@@ -1,5 +1,5 @@
 // Calls return JSON: {"status": "ok", ...} or {"status": "err", "data": "<message>"}.
-// Async calls return a job id; use rustg_sqlite_check_query(job_id) to get the result.
+// If an async call returns a job ID, use rustg_sqlite_check_query(job_id) to get the result.
 
 /// Read/write access. Creates the file if it does not exist.
 #define RUSTG_SQLITE_READ_WRITE "read_write"
