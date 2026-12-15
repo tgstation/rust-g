@@ -47,12 +47,7 @@ fn url() {
     run_dm_tests("url", false);
 }
 
-#[cfg(all(
-    feature = "iconforge",
-    feature = "dmi",
-    feature = "file",
-    feature = "time"
-))]
+#[cfg(feature = "iconforge")]
 pub mod iconforge;
 
 /**

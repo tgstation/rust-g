@@ -199,6 +199,9 @@ rayon = ["dep:rayon", "once_cell"]
 allow_non_32bit = []
 
 [dev-dependencies]
+dmi = "0.5.1"
+image = { version = "0.25", default-features = false }
+rayon = "1.12"
 regex = "1"
 
 
