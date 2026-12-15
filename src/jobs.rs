@@ -1,14 +1,21 @@
 //! Job system
+#[cfg(feature = "iconforge")]
+mod config;
+
 use flume::Receiver;
-use std::{
-    cell::RefCell,
-    collections::hash_map::{Entry, HashMap},
-    thread,
-};
+#[cfg(feature = "iconforge")]
+use std::io;
+use std::{cell::RefCell, collections::HashMap, thread};
 
 struct Job {
     rx: Receiver<Output>,
-    handle: thread::JoinHandle<()>,
+    worker: Worker,
+}
+
+enum Worker {
+    Thread(thread::JoinHandle<()>),
+    #[cfg(feature = "iconforge")]
+    Config,
 }
 
 type Output = String;
@@ -22,31 +29,56 @@ const JOB_PANICKED: &str = "JOB PANICKED";
 struct Jobs {
     map: HashMap<JobId, Job>,
     next_job: usize,
+    #[cfg(feature = "iconforge")]
+    config_queue: config::ConfigQueue,
 }
 
 impl Jobs {
-    fn start<F: FnOnce() -> Output + Send + 'static>(&mut self, f: F) -> JobId {
-        let (tx, rx) = flume::unbounded();
+    fn start(&mut self, f: impl FnOnce() -> Output + Send + 'static) -> JobId {
+        let (tx, rx) = flume::bounded(1);
         let handle = thread::spawn(move || {
             let _ = tx.send(f());
         });
+        self.register(rx, Worker::Thread(handle))
+    }
+
+    fn register(&mut self, rx: Receiver<Output>, worker: Worker) -> JobId {
         let id = self.next_job.to_string();
         self.next_job += 1;
-        self.map.insert(id.clone(), Job { rx, handle });
+        self.map.insert(id.clone(), Job { rx, worker });
         id
     }
 
+    // Greyscale submits all configs before it reads the results.
+    // One thread per config can exhaust the address space of a 32-bit process.
+    #[cfg(feature = "iconforge")]
+    fn start_config(&mut self, f: impl FnOnce() -> Output + Send + 'static) -> io::Result<JobId> {
+        let (tx, rx) = flume::bounded(1);
+        self.config_queue.submit(Box::new(move || {
+            let _ = tx.send(f());
+        }))?;
+        Ok(self.register(rx, Worker::Config))
+    }
+
     fn check(&mut self, id: &str) -> Output {
-        let entry = match self.map.entry(id.to_owned()) {
-            Entry::Occupied(occupied) => occupied,
-            Entry::Vacant(_) => return NO_SUCH_JOB.to_owned(),
+        let Some(job) = self.map.get(id) else {
+            return NO_SUCH_JOB.to_owned();
         };
-        let result = match entry.get().rx.try_recv() {
+        let result = match job.rx.try_recv() {
             Ok(result) => result,
             Err(flume::TryRecvError::Disconnected) => JOB_PANICKED.to_owned(),
             Err(flume::TryRecvError::Empty) => return NO_RESULTS_YET.to_owned(),
         };
-        let _ = entry.remove().handle.join();
+        match self.map.remove(id).map(|job| job.worker) {
+            Some(Worker::Thread(handle)) => {
+                let _ = handle.join();
+            }
+            #[cfg(feature = "iconforge")]
+            Some(Worker::Config) => {
+                self.config_queue.finish();
+            }
+            None => {}
+        }
         result
     }
 }
@@ -55,10 +87,16 @@ thread_local! {
     static JOBS: RefCell<Jobs> = RefCell::default();
 }
 
-pub fn start<F: FnOnce() -> Output + Send + 'static>(f: F) -> JobId {
-    JOBS.with(|jobs| jobs.borrow_mut().start(f))
+#[cfg(feature = "iconforge")]
+pub fn start_config(f: impl FnOnce() -> Output + Send + 'static) -> JobId {
+    JOBS.with_borrow_mut(|jobs| jobs.start_config(f))
+        .unwrap_or_else(|error| error.to_string())
+}
+
+pub fn start(f: impl FnOnce() -> Output + Send + 'static) -> JobId {
+    JOBS.with_borrow_mut(|jobs| jobs.start(f))
 }
 
 pub fn check(id: &str) -> String {
-    JOBS.with(|jobs| jobs.borrow_mut().check(id))
+    JOBS.with_borrow_mut(|jobs| jobs.check(id))
 }
