@@ -166,7 +166,7 @@ hash = [
     "serde_json",
 ]
 http = ["ureq", "serde", "serde_json", "once_cell", "jobs"]
-iconforge = ["dep:iconforge", "jobs", "rayon", "serde_json"]
+iconforge = ["dep:iconforge", "jobs", "serde_json"]
 json = ["serde", "serde_json"]
 log = ["chrono", "chrono-tz"]
 sanitize = ["ammonia", "serde_json"]
@@ -197,6 +197,9 @@ jobs = ["flume"]
 allow_non_32bit = []
 
 [dev-dependencies]
+dmi = "0.5.1"
+image = { version = "0.25", default-features = false }
+rayon = "1.12"
 regex = "1"
 
 

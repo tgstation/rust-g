@@ -12,61 +12,34 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+const SHEET_SIZES: &str = "iconforge_sizes.txt";
+
 #[test]
 fn iconforge() {
-    tmp_cleanup();
+    let tmp = Path::new("tests/dm/tmp");
+    tmp_cleanup(tmp);
     // Generate icons for comparison
     run_dm_tests("iconforge", false);
     // Compare said icons
     unsafe { std::env::set_var("RUST_BACKTRACE", "1") };
-    let mut differences: Vec<String> = Vec::new();
-    for entry in read_dir("tests/dm/tmp/").unwrap().flatten() {
-        if let Some(file_name) = entry.file_name().to_str() {
-            if !file_name.starts_with("iconforge_dm_") || !file_name.ends_with(".dmi") {
-                continue;
-            }
-            let size = file_name.replace("iconforge_dm_", "").replace(".dmi", "");
-            let rustg_path_str = format!("tests/dm/tmp/iconforge_rustg_{size}.dmi");
-            let rustg_path = Path::new(&rustg_path_str);
-            if !std::fs::exists(rustg_path).unwrap() {
-                panic!(
-                    "Could not find corresponding iconforge_rustg_{size}.dmi for iconforge_dm_{size}.dmi!"
-                )
-            }
-            if let Some(diff) = compare_dmis(entry.path().as_path(), rustg_path) {
+    let sizes =
+        std::fs::read_to_string(tmp.join(SHEET_SIZES)).expect("missing IconForge sheet sizes");
+    assert!(
+        !sizes.trim().is_empty(),
+        "no IconForge sheet sizes requested"
+    );
+
+    let mut differences = Vec::new();
+    for size in sizes.lines() {
+        let dm = tmp.join(format!("iconforge_dm_{size}.dmi"));
+        let rustg = tmp.join(format!("iconforge_rustg_{size}.dmi"));
+        let headless = tmp.join(format!("headless_iconforge_rustg_{size}.dmi"));
+        for (reference, output) in [(&dm, &rustg), (&rustg, &headless)] {
+            if let Some(diff) = compare_dmis(reference, output) {
                 differences.push(format!(
-                    "icon {} differs from {}:\n{}",
-                    rustg_path.display(),
-                    entry.path().display(),
-                    diff
-                ));
-            }
-        }
-    }
-    // Compare headless icons with non-headless icons for sanity check
-    unsafe { std::env::set_var("RUST_BACKTRACE", "1") };
-    let mut differences: Vec<String> = Vec::new();
-    for entry in read_dir("tests/dm/tmp/").unwrap().flatten() {
-        if let Some(file_name) = entry.file_name().to_str() {
-            if !file_name.starts_with("iconforge_rustg_") || !file_name.ends_with(".dmi") {
-                continue;
-            }
-            let size = file_name
-                .replace("iconforge_rustg_", "")
-                .replace(".dmi", "");
-            let headless_path_str = format!("tests/dm/tmp/headless_iconforge_rustg_{size}.dmi");
-            let headless_path = Path::new(&headless_path_str);
-            if !std::fs::exists(headless_path).unwrap() {
-                panic!(
-                    "Could not find corresponding headless_iconforge_rustg_{size}.dmi for iconforge_rustg_{size}.dmi!"
-                )
-            }
-            if let Some(diff) = compare_dmis(entry.path().as_path(), headless_path) {
-                differences.push(format!(
-                    "icon (headless) {} differs from {}:\n{}",
-                    headless_path.display(),
-                    entry.path().display(),
-                    diff
+                    "icon {} differs from {}:\n{diff}",
+                    output.display(),
+                    reference.display()
                 ));
             }
         }
@@ -96,24 +69,24 @@ fn iconforge() {
         )
     } else {
         println!("no icons differ!");
-        tmp_cleanup();
+        tmp_cleanup(tmp);
     }
 }
 
-fn tmp_cleanup() {
-    let dir = match read_dir("tests/dm/tmp/") {
-        Ok(dir) => dir,
-        Err(_) => {
-            let _ = std::fs::create_dir_all("tests/dm/tmp/");
-            return;
-        }
-    };
-    for entry in dir.flatten() {
-        if let Some(file_name) = entry.file_name().to_str()
-            && (file_name.starts_with("iconforge_") || file_name.starts_with("headless_iconforge_"))
-            && file_name.ends_with(".dmi")
+fn tmp_cleanup(tmp: &Path) {
+    std::fs::create_dir_all(tmp).unwrap();
+    for entry in read_dir(tmp).unwrap() {
+        let entry = entry.unwrap();
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        // Windows can open a stale sheet even if its filename differs in case.
+        #[cfg(windows)]
+        let name = name.to_ascii_lowercase();
+        if name == SHEET_SIZES
+            || (name.ends_with(".dmi")
+                && (name.starts_with("iconforge_") || name.starts_with("headless_iconforge_")))
         {
-            let _ = std::fs::remove_file(entry.path());
+            std::fs::remove_file(entry.path()).unwrap();
         }
     }
 }
@@ -313,7 +286,8 @@ fn image_name_from_index(index: usize, dirs: u8) -> String {
 }
 
 fn dmi_from_path(path: &Path) -> Result<Icon, DmiError> {
-    let icon_file = File::open(path).unwrap();
+    let icon_file =
+        File::open(path).unwrap_or_else(|err| panic!("could not open {}: {err}", path.display()));
     let reader = BufReader::new(icon_file);
     Icon::load(reader)
 }
