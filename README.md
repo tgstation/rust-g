@@ -138,6 +138,50 @@ of the enabled modules. To use rust-g, copy-paste this file into your project.
 `rust_g.dm` can be configured by creating a `rust_g.config.dm`. See the comments
 at the top of `rust_g.dm` for details.
 
+## Before a reboot or shutdown
+
+A worker can still use rust-g after a job returns a result.
+If BYOND unloads rust-g too soon, the server can crash.
+
+Install the library and its matching `rust_g.dm` together. Earlier libraries ignore the timeout argument.
+
+1. Stop new requests. Keep database connections open until the queries finish.
+2. Call `rustg_shutdown_wait()` on the BYOND thread that started the jobs.
+   Do this while the world can still call `sleep()`.
+3. If the wait expires, keep rust-g loaded. Ask the server manager to restart the entire process.
+
+This example uses tgstation's TGS integration. Put it after `Master.Shutdown()` in the normal path of `/world/Reboot()`.
+
+```dm
+var/status = rustg_shutdown_wait()
+if(status == RUSTG_SHUTDOWN_PANICKED)
+    world.log << "A rust-g worker panicked during this round."
+else if(status != RUSTG_SHUTDOWN_OK)
+    world.log << "rust-g shutdown returned [status]. Restart the DreamDaemon process."
+    if(TgsAvailable())
+        TgsEndProcess()
+    return
+```
+
+`rustg_shutdown_wait()` checks once per tick. The default limit is 30 seconds from the first shutdown request.
+This limit excludes earlier work in `Master.Shutdown()` and the time that the server manager needs to restart the process.
+Use `rustg_shutdown_wait(60)` for a 60-second limit. A timeout does not cancel work.
+If the result is `RUSTG_SHUTDOWN_TIMEOUT`, do not continue the soft reboot.
+If TGS is unavailable or the restart request fails, the example stops the reboot.
+Configure an external supervisor to restart the process if necessary. A forced restart can interrupt writes.
+
+For manual control, call `rustg_shutdown()` once per tick. It returns `RUSTG_SHUTDOWN_PENDING` while workers run.
+Only `RUSTG_SHUTDOWN_OK` and `RUSTG_SHUTDOWN_PANICKED` mean that all workers stopped.
+Check individual job results for errors. Unread results can stay in memory across rounds if BYOND keeps rust-g loaded.
+
+The first call disconnects Redis Pub/Sub. Rust-g rejects new jobs until shutdown finishes.
+If a job cannot start, the async call returns an error instead of a job ID.
+Use `isnull(text2num(id))` to detect an error. The ID `"0"` is valid.
+
+Set `timeout_seconds` for HTTP requests. Set `read_timeout` and `write_timeout` for MySQL.
+Choose request limits that let the workers finish before the shutdown deadline.
+The shutdown limit does not change the timeout of an individual request.
+
 ## Debugging
 
 ### Windows, Visual Studio Code

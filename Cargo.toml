@@ -147,7 +147,7 @@ acreplace = ["aho-corasick"]
 batchnoise = ["dbpnoise"]
 cave_system_generator = ["rand", "rayon", "serde", "serde_json"]
 cellularnoise = ["rand", "rayon"]
-dmi = ["dep:dmi", "png", "image", "qrcode", "serde_repr"]
+dmi = ["dep:dmi", "png", "image", "qrcode", "serde", "serde_json", "serde_repr"]
 file = []
 git = ["gix", "chrono"]
 hash = [
@@ -166,7 +166,7 @@ hash = [
     "serde_json",
 ]
 http = ["ureq", "serde", "serde_json", "once_cell", "jobs"]
-iconforge = ["dep:iconforge"]
+iconforge = ["dep:iconforge", "jobs", "rayon", "serde_json"]
 json = ["serde", "serde_json"]
 log = ["chrono", "chrono-tz"]
 sanitize = ["ammonia", "serde_json"]
@@ -182,10 +182,10 @@ dice = ["caith"]
 ed25519 = ["base64", "ed25519-dalek", "rand", "zeroize"]
 pathfinder = ["num-integer", "pathfinding", "serde", "serde_json"]
 poissonnoise = ["fast_poisson"]
-redis_pubsub = ["flume", "redis", "serde", "serde_json"]
+redis_pubsub = ["jobs", "redis", "serde", "serde_json"]
 redis_reliablequeue = ["flume", "redis", "serde", "serde_json"]
 sqlite = ["rusqlite", "serde", "serde_json", "jobs", "url-dep"]
-unzip = ["zip", "jobs"]
+unzip = ["zip", "http"]
 worleynoise = ["rand", "rayon"]
 
 # Use the native tls stack for the mysql db
@@ -193,10 +193,15 @@ native_tls = ["mysql/default", "mysql/native-tls"]
 rustls_tls = ["mysql/default-rust", "mysql/rustls-tls-ring"]
 
 # internal feature-like things
+dbpnoise = ["dep:dbpnoise", "rayon"]
 jobs = ["flume"]
+rayon = ["dep:rayon", "once_cell"]
 allow_non_32bit = []
 
 [dev-dependencies]
+dmi = "0.5.1"
+image = { version = "0.25", default-features = false }
+rayon = "1.12"
 regex = "1"
 
 

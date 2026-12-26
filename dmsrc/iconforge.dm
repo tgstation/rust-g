@@ -42,9 +42,9 @@
 ///     "sprites_hash" = "a2015e5ff403fb5c", // This is the xxh64 hash of the INPUT field "sprites".
 ///     "error" = "[A string, empty if there were no errors.]"
 /// )
-/// In the case of an unrecoverable panic from within Rust, this function ONLY returns a string containing the error.
+/// If the Rayon pool cannot start or rust-g catches a panic, this call returns an error message.
 #define rustg_iconforge_generate(file_path, spritesheet_name, sprites, hash_icons, generate_dmi, flatten) RUSTG_CALL(RUST_G, "iconforge_generate")(file_path, spritesheet_name, sprites, "[hash_icons]", "[generate_dmi]", "[flatten]")
-/// Returns a job_id for use with rustg_iconforge_check()
+/// Returns a job ID for rustg_iconforge_check() or an error message if the job cannot start.
 #define rustg_iconforge_generate_async(file_path, spritesheet_name, sprites, hash_icons, generate_dmi, flatten) RUSTG_CALL(RUST_G, "iconforge_generate_async")(file_path, spritesheet_name, sprites, "[hash_icons]", "[generate_dmi]", "[flatten]")
 /// Creates a single DMI or PNG using 'sprites' as a list of icon states / images.
 /// This function is intended for generating icons with only a few states that have little in common with each other, and only one size.
@@ -63,8 +63,8 @@
 #define rustg_iconforge_generate_headless(file_path, sprites, flatten) json_decode(RUSTG_CALL(RUST_G, "iconforge_generate_headless")(file_path, sprites, "[flatten]"))
 /// Returns the status of an async job_id, or its result if it is completed. See RUSTG_JOB DEFINEs.
 #define rustg_iconforge_check(job_id) RUSTG_CALL(RUST_G, "iconforge_check")("[job_id]")
-/// Clears all cached DMIs and images, freeing up memory.
-/// This should be used after spritesheets are done being generated.
+/// Call this after all spritesheet jobs finish.
+/// Returns "Ok" if rust-g clears the caches or "Skipped, cache in use" if a job still uses them.
 #define rustg_iconforge_cleanup RUSTG_CALL(RUST_G, "iconforge_cleanup")
 /// Takes in a set of hashes, generate inputs, and DMI filepaths, and compares them to determine cache validity.
 /// input_hash: xxh64 hash of "sprites" from the cache.
@@ -74,9 +74,9 @@
 ///     "result": "1" (if cache is valid) or "0" (if cache is invalid)
 ///     "fail_reason": "" (emtpy string if valid, otherwise a string containing the invalidation reason or an error with ERROR: prefixed.)
 /// )
-/// In the case of an unrecoverable panic from within Rust, this function ONLY returns a string containing the error.
+/// If the Rayon pool cannot start or rust-g catches a panic, this call returns an error message.
 #define rustg_iconforge_cache_valid(input_hash, dmi_hashes, sprites) RUSTG_CALL(RUST_G, "iconforge_cache_valid")(input_hash, dmi_hashes, sprites)
-/// Returns a job_id for use with rustg_iconforge_check()
+/// Returns a job ID for rustg_iconforge_check() or an error message if the job cannot start.
 #define rustg_iconforge_cache_valid_async(input_hash, dmi_hashes, sprites) RUSTG_CALL(RUST_G, "iconforge_cache_valid_async")(input_hash, dmi_hashes, sprites)
 /// Provided a /datum/greyscale_config typepath, JSON string containing the greyscale config, and path to a DMI file containing the base icons,
 /// Loads that config into memory for later use by rustg_iconforge_gags(). The config_path is the unique identifier used later.
@@ -88,9 +88,9 @@
 /// Outputs a DMI containing all of the states within the config JSON to output_dmi_path, creating any directories leading up to it if necessary.
 /// Returns "OK" if successful, otherwise, returns a string containing the error.
 #define rustg_iconforge_gags(config_path, colors, output_dmi_path) RUSTG_CALL(RUST_G, "iconforge_gags")("[config_path]", colors, output_dmi_path)
-/// Returns a job_id for use with rustg_iconforge_check()
+/// Returns a job ID for rustg_iconforge_check() or an error message if the job cannot start.
 #define rustg_iconforge_load_gags_config_async(config_path, config_json, config_icon_path) RUSTG_CALL(RUST_G, "iconforge_load_gags_config_async")("[config_path]", config_json, config_icon_path)
-/// Returns a job_id for use with rustg_iconforge_check()
+/// Returns a job ID for rustg_iconforge_check() or an error message if the job cannot start.
 #define rustg_iconforge_gags_async(config_path, colors, output_dmi_path) RUSTG_CALL(RUST_G, "iconforge_gags_async")("[config_path]", colors, output_dmi_path)
 
 #define RUSTG_ICONFORGE_BLEND_COLOR "BlendColor"
