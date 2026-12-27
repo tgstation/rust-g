@@ -19,21 +19,18 @@ struct Jobs {
     map: HashMap<JobId, Job>,
     next_job: usize,
     background: Vec<thread::JoinHandle<()>>,
-    draining: bool,
     panicked: bool,
 }
 
-impl Jobs {
-    fn spawn(&self, f: impl FnOnce() + Send + 'static) -> io::Result<thread::JoinHandle<()>> {
-        if self.draining {
-            return Err(io::Error::other("SHUTTING DOWN"));
-        }
-        thread::Builder::new().spawn(f)
-    }
+fn spawn(f: impl FnOnce() + Send + 'static) -> io::Result<thread::JoinHandle<()>> {
+    crate::shutdown::ensure_running()?;
+    thread::Builder::new().spawn(f)
+}
 
+impl Jobs {
     fn start(&mut self, f: impl FnOnce() -> Output + Send + 'static) -> io::Result<JobId> {
         let (tx, rx) = flume::bounded(1);
-        let handle = self.spawn(move || {
+        let handle = spawn(move || {
             let _ = tx.send(f());
         })?;
         let id = self.next_job.to_string();
@@ -90,7 +87,7 @@ pub fn start(f: impl FnOnce() -> Output + Send + 'static) -> JobId {
 pub fn start_background(f: impl FnOnce() + Send + 'static) -> io::Result<()> {
     JOBS.with_borrow_mut(|jobs| {
         jobs.reap_background();
-        let handle = jobs.spawn(f)?;
+        let handle = spawn(f)?;
         jobs.background.push(handle);
         Ok(())
     })
@@ -98,7 +95,6 @@ pub fn start_background(f: impl FnOnce() + Send + 'static) -> io::Result<()> {
 
 pub fn begin_shutdown() -> Vec<thread::JoinHandle<()>> {
     JOBS.with_borrow_mut(|jobs| {
-        jobs.draining = true;
         // DM can still read the results while the workers stop.
         for job in jobs.map.values_mut() {
             if let Some(handle) = job.handle.take() {
@@ -110,10 +106,7 @@ pub fn begin_shutdown() -> Vec<thread::JoinHandle<()>> {
 }
 
 pub fn finish_shutdown() -> bool {
-    JOBS.with_borrow_mut(|jobs| {
-        jobs.draining = false;
-        !std::mem::take(&mut jobs.panicked)
-    })
+    JOBS.with_borrow_mut(|jobs| !std::mem::take(&mut jobs.panicked))
 }
 
 pub fn check(id: &str) -> String {

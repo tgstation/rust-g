@@ -9,9 +9,12 @@ thread_local! {
     static SHUTDOWN: RefCell<Option<Shutdown>> = const { RefCell::new(None) };
 }
 
-#[cfg(feature = "rayon")]
-pub fn in_progress() -> bool {
-    SHUTDOWN.with_borrow(Option::is_some)
+#[cfg(any(feature = "jobs", feature = "rayon"))]
+pub fn ensure_running() -> std::io::Result<()> {
+    if SHUTDOWN.with_borrow(Option::is_some) {
+        return Err(std::io::Error::other("SHUTTING DOWN"));
+    }
+    Ok(())
 }
 
 struct Shutdown {
@@ -150,5 +153,8 @@ fn timeout_keeps_workers_tracked_until_thread_local_cleanup_finishes() {
         assert!(Instant::now() < deadline);
         thread::yield_now();
     }
+    let next = crate::jobs::try_start(|| "new".to_owned()).unwrap();
+    assert_eq!(wait_for_shutdown(), "Ok");
+    assert_eq!(crate::jobs::check(&next), "new");
     assert_eq!(wait_for_shutdown(), "Ok");
 }

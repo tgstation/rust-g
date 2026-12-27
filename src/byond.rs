@@ -214,7 +214,9 @@ fn shutdown_joins_late_rayon_work_even_after_a_panic() {
     assert_eq!(jobs::check(&id), "NO SUCH JOB");
     assert_eq!(jobs::check(&panic_id), "JOB PANICKED");
 
+    let next = jobs::try_start(String::new).unwrap();
     assert_eq!(shutdown::wait_for_shutdown(), "Ok");
+    assert_eq!(jobs::check(&next), "");
     parallel::run(|| assert!(rayon::current_thread_index().is_some())).unwrap();
     assert_eq!(shutdown::wait_for_shutdown(), "Ok");
 }

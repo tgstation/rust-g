@@ -78,8 +78,8 @@ fn generate(
     generate_dmi: &str,
     flatten: &str,
 ) -> String {
-    if crate::shutdown::in_progress() {
-        return "SHUTTING DOWN".to_owned();
+    if let Err(error) = crate::shutdown::ensure_running() {
+        return error.to_string();
     }
     let _read = SPRITE_CACHE.read().unwrap_or_else(PoisonError::into_inner);
     response(parallel::run(|| {
@@ -122,8 +122,8 @@ byond_fn!(fn iconforge_generate_headless(file_path, sprites, flatten) {
 });
 
 fn cache_valid(input_hash: &str, dmi_hashes: &str, sprites: &str) -> String {
-    if crate::shutdown::in_progress() {
-        return "SHUTTING DOWN".to_owned();
+    if let Err(error) = crate::shutdown::ensure_running() {
+        return error.to_string();
     }
     let _write = SPRITE_CACHE.write().unwrap_or_else(PoisonError::into_inner);
     response(parallel::run(|| {
@@ -143,8 +143,8 @@ byond_fn!(fn iconforge_cache_valid_async(input_hash, dmi_hashes, sprites) {
 });
 
 fn load_gags_config(config_path: &str, config_json: &str, config_icon_path: &str) -> String {
-    if crate::shutdown::in_progress() {
-        return "SHUTTING DOWN".to_owned();
+    if let Err(error) = crate::shutdown::ensure_running() {
+        return error.to_string();
     }
     let _read = CONFIG_LOADS.read().unwrap_or_else(PoisonError::into_inner);
     response(catch_panic(|| {

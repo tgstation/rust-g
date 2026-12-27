@@ -57,9 +57,7 @@ where
     T: Send,
 {
     // A synchronous call from DM must not start another pool during shutdown.
-    if crate::shutdown::in_progress() {
-        return Err(std::io::Error::other("SHUTTING DOWN").into());
-    }
+    crate::shutdown::ensure_running()?;
     let guard = POOL.read().unwrap_or_else(PoisonError::into_inner);
     let pool = guard.get_or_try_init(Pool::build)?;
     pool.rayon.install(|| catch_panic(work))
