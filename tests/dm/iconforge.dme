@@ -616,32 +616,29 @@
 			world.log << "runtime error: DMI size differs from expected size for tmp/iconforge_dm_[expected_size].dmi! Size was found to be [actual_width]x[actual_height]!"
 	log_sheet_time("DM")
 
-	world.log << "Generating rustg sheets asynchronously..."
-	start_sheet_timer()
-	var/list/job_ids = list()
+	var/list/entries_by_size = list()
 	for(var/expected_size in sizes)
 		var/list/uni_icons = sizes[expected_size]
 		var/list/entries = list()
 		for(var/entry_name as anything in uni_icons)
 			var/datum/universal_icon/entry = uni_icons[entry_name]
 			entries[entry_name] = entry.to_list()
-		var/entries_json = json_encode(entries)
-		var/job_id = rustg_iconforge_generate_async("tmp/", "iconforge_rustg", entries_json, FALSE, TRUE, FALSE)
-		job_ids[job_id] = list("entries_json" = entries_json, "expected_size" = expected_size)
-	while(!check_jobs(job_ids)) sleep(-1)
+		entries_by_size[expected_size] = json_encode(entries)
+
+	world.log << "Generating rustg sheets asynchronously..."
+	start_sheet_timer()
+	var/list/job_ids = list()
+	for(var/expected_size in sizes)
+		var/job_id = rustg_iconforge_generate_async("tmp/", "iconforge_rustg", entries_by_size[expected_size], FALSE, TRUE, FALSE)
+		job_ids[job_id] = expected_size
+	while(!check_jobs(job_ids, entries_by_size)) sleep(-1)
 	log_sheet_time("rustg")
 
 	world.log << "Generating rustg sheets (headless mode)..."
 	start_sheet_timer()
 	for(var/expected_size in sizes)
-		var/list/uni_icons = sizes[expected_size]
-		var/list/entries = list()
-		for(var/entry_name as anything in uni_icons)
-			var/datum/universal_icon/entry = uni_icons[entry_name]
-			entries[entry_name] = entry.to_list()
-		var/entries_json = json_encode(entries)
 		var/file_path = "tmp/headless_iconforge_rustg_[expected_size].dmi"
-		var/list/result = rustg_iconforge_generate_headless(file_path, entries_json, FALSE)
+		var/list/result = rustg_iconforge_generate_headless(file_path, entries_by_size[expected_size], FALSE)
 		if(!islist(result))
 			world.log << "runtime error: Unparseable result from rustg_iconforge_generate_headless for '[file_path]': [result]"
 			continue
@@ -653,16 +650,14 @@
 			continue
 	log_sheet_time("rustg (headless)")
 
-/proc/check_jobs(list/job_ids)
+/proc/check_jobs(list/job_ids, list/entries_by_size)
 	for(var/job in job_ids)
-		var/list/job_data = job_ids[job]
-		var/entries_json = job_data["entries_json"]
-		var/expected_size = job_data["expected_size"]
+		var/expected_size = job_ids[job]
 		var/result = rustg_iconforge_check(job)
 		if(result == RUSTG_JOB_NO_RESULTS_YET)
 			return FALSE
 		if(!findtext(result, "{", 1, 2))
-			text2file(entries_json, "tmp/iconforge_panic_data.json")
+			text2file(entries_by_size[expected_size], "tmp/iconforge_panic_data.json")
 			world.log << "runtime error: rustg PANICKED while generating sheet described by tmp/iconforge_panic_data.json with error: [result]"
 			job_ids -= job
 			continue
