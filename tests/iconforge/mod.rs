@@ -99,6 +99,12 @@ fn compare_dmis(dm_path: &Path, rustg_path: &Path) -> Option<String> {
     let differences: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
     let dm_icon = dmi_from_path(dm_path).unwrap();
     let rustg_icon = dmi_from_path(rustg_path).unwrap();
+    if (dm_icon.width, dm_icon.height) != (rustg_icon.width, rustg_icon.height) {
+        return Some(format!(
+            "DMI dimensions differ: dm {}x{}, rust-g {}x{}",
+            dm_icon.width, dm_icon.height, rustg_icon.width, rustg_icon.height
+        ));
+    }
     dm_icon.states.par_iter().for_each(|dm_state| {
         if let Some(rustg_state) = rustg_icon
             .states
