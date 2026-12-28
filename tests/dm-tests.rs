@@ -83,11 +83,12 @@ fn use_byond_executable<F>(byond_bin: &str, windows: &str, linux: &str, command:
 where
     F: Fn(&mut Command) -> &mut Command,
 {
-    let mut child = if cfg!(target_os = "linux") {
-        let mut bash = Command::new("bash");
-        bash.arg(format!("{byond_bin}/byondexec"))
-            .arg(format!("{byond_bin}/{linux}"));
-        bash
+    if cfg!(target_os = "linux") {
+        let byondexec = format!("{byond_bin}/byondexec");
+        let linux_full = format!("{byond_bin}/{linux}");
+        command(Command::new("bash").arg(&byondexec).arg(&linux_full))
+            .output()
+            .unwrap()
     } else {
         let windows_full = format!("{byond_bin}/{windows}.exe");
         let path = Path::new(&windows_full);
@@ -97,12 +98,10 @@ where
                 windows_full, byond_bin
             );
         }
-        Command::new(path)
-    };
-    command(&mut child)
-        .env_remove("RUST_BACKTRACE")
-        .output()
-        .unwrap_or_else(|err| panic!("Failed to execute {:?}: {err}", child.get_program()))
+        command(&mut Command::new(&windows_full))
+            .output()
+            .unwrap_or_else(|_| panic!("Failed to execute BYOND command: {}", windows_full))
+    }
 }
 
 fn compile_and_run_dme(name: &str, rust_g_lib_path: &str, chdir: Option<&str>) -> Output {
@@ -213,6 +212,8 @@ fn find_and_copy_rustg_lib(test_name: &str) -> (String, &'static str, &'static s
 }
 
 fn run_dm_tests(name: &str, use_repo_root: bool) {
+    unsafe { std::env::remove_var("RUST_BACKTRACE") };
+
     let (rustg_lib_path, rustg_lib_fname, _rustg_dm_path) = find_and_copy_rustg_lib(name);
 
     let output = compile_and_run_dme(

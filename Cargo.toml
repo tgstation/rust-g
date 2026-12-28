@@ -147,7 +147,7 @@ acreplace = ["aho-corasick"]
 batchnoise = ["dbpnoise"]
 cave_system_generator = ["rand", "rayon", "serde", "serde_json"]
 cellularnoise = ["rand", "rayon"]
-dmi = ["dep:dmi", "png", "image", "qrcode", "serde", "serde_json", "serde_repr"]
+dmi = ["dep:dmi", "png", "image", "qrcode", "serde_repr"]
 file = []
 git = ["gix", "chrono"]
 hash = [
@@ -185,7 +185,7 @@ poissonnoise = ["fast_poisson"]
 redis_pubsub = ["jobs", "redis", "serde", "serde_json"]
 redis_reliablequeue = ["flume", "redis", "serde", "serde_json"]
 sqlite = ["rusqlite", "serde", "serde_json", "jobs", "url-dep"]
-unzip = ["zip", "http"]
+unzip = ["zip", "jobs"]
 worleynoise = ["rand", "rayon"]
 
 # Use the native tls stack for the mysql db
@@ -199,9 +199,6 @@ rayon = ["dep:rayon", "once_cell"]
 allow_non_32bit = []
 
 [dev-dependencies]
-dmi = "0.5.1"
-image = { version = "0.25", default-features = false }
-rayon = "1.12"
 regex = "1"
 
 
