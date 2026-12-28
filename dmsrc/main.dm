@@ -65,12 +65,8 @@
 /proc/rustg_shutdown_wait(timeout_seconds = 30)
 	if(!isnum(timeout_seconds))
 		timeout_seconds = 30
-	var/deadline = world.time + timeout_seconds * 10
 	while(1)
 		var/status = RUSTG_CALL(RUST_G, "rustg_shutdown")("[timeout_seconds]")
 		if(status != RUSTG_SHUTDOWN_PENDING)
 			return status
-		// Earlier libraries ignore the timeout argument.
-		if(world.time >= deadline)
-			return RUSTG_SHUTDOWN_TIMEOUT
 		sleep(world.tick_lag)
