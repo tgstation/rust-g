@@ -1,6 +1,6 @@
 //! Job system
 #[cfg(feature = "iconforge")]
-mod config;
+mod pool;
 
 use flume::Receiver;
 #[cfg(feature = "iconforge")]
@@ -15,7 +15,7 @@ struct Job {
 enum Worker {
     Thread(thread::JoinHandle<()>),
     #[cfg(feature = "iconforge")]
-    Config,
+    Pooled,
 }
 
 type Output = String;
@@ -30,7 +30,7 @@ struct Jobs {
     map: HashMap<JobId, Job>,
     next_job: usize,
     #[cfg(feature = "iconforge")]
-    config_queue: config::ConfigQueue,
+    pool: pool::WorkerPool,
 }
 
 impl Jobs {
@@ -49,12 +49,13 @@ impl Jobs {
         id
     }
 
-    // Greyscale submits all configs before it reads the results.
-    // One thread per config can exhaust the address space of a 32-bit process.
+    // For large batches that start before any result is read.
+    // One thread per job can exhaust the address space of a 32-bit process.
+    // Network jobs keep their own threads, or they would hold the workers while they wait.
     #[cfg(feature = "iconforge")]
-    fn start_config(&mut self, f: impl FnOnce() -> Output + Send + 'static) -> io::Result<JobId> {
-        let rx = self.config_queue.submit(f)?;
-        Ok(self.register(rx, Worker::Config))
+    fn start_pooled(&mut self, f: impl FnOnce() -> Output + Send + 'static) -> io::Result<JobId> {
+        let rx = self.pool.submit(f)?;
+        Ok(self.register(rx, Worker::Pooled))
     }
 
     fn check(&mut self, id: &str) -> Output {
@@ -71,8 +72,8 @@ impl Jobs {
                 let _ = handle.join();
             }
             #[cfg(feature = "iconforge")]
-            Some(Worker::Config) => {
-                self.config_queue.finish();
+            Some(Worker::Pooled) => {
+                self.pool.finish();
             }
             None => {}
         }
@@ -85,8 +86,8 @@ thread_local! {
 }
 
 #[cfg(feature = "iconforge")]
-pub fn start_config(f: impl FnOnce() -> Output + Send + 'static) -> JobId {
-    JOBS.with_borrow_mut(|jobs| jobs.start_config(f))
+pub fn start_pooled(f: impl FnOnce() -> Output + Send + 'static) -> JobId {
+    JOBS.with_borrow_mut(|jobs| jobs.start_pooled(f))
         .unwrap_or_else(|error| error.to_string())
 }
 

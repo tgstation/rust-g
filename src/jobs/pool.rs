@@ -6,18 +6,16 @@ use std::{
     thread,
 };
 
-type ConfigTask = Box<dyn FnOnce() + Send>;
+type Task = Box<dyn FnOnce() + Send>;
 
-// GAGS holds a cache read lock while it waits for Rayon.
-// A config writer on that pool can deadlock.
 #[derive(Default)]
-pub(super) struct ConfigQueue {
+pub(super) struct WorkerPool {
     // Only unfinished tasks keep the channel open, so the workers exit after the last one.
-    channel: Weak<(Sender<ConfigTask>, Receiver<ConfigTask>)>,
+    channel: Weak<(Sender<Task>, Receiver<Task>)>,
     workers: Vec<thread::JoinHandle<()>>,
 }
 
-impl ConfigQueue {
+impl WorkerPool {
     pub(super) fn submit(
         &mut self,
         f: impl FnOnce() -> Output + Send + 'static,
@@ -49,8 +47,8 @@ impl ConfigQueue {
 
         let (tx, rx) = flume::bounded(1);
         let open = channel.clone();
-        let task: ConfigTask = Box::new(move || {
-            // A failed config must not stop the only worker.
+        let task: Task = Box::new(move || {
+            // A failed task must not stop the only worker.
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
             // Let the last reader join the workers even if the result channel disconnects on panic.
             drop(open);
@@ -98,12 +96,12 @@ mod tests {
     }
 
     // The receiver disconnects when the worker thread exits.
-    fn start_watched_config(f: fn() -> Output) -> (String, mpsc::Receiver<()>) {
+    fn start_watched_job(f: fn() -> Output) -> (String, mpsc::Receiver<()>) {
         thread_local! {
             static ALIVE: RefCell<Option<mpsc::Sender<()>>> = const { RefCell::new(None) };
         }
         let (alive, exited) = mpsc::channel();
-        let id = jobs::start_config(move || {
+        let id = jobs::start_pooled(move || {
             ALIVE.set(Some(alive));
             f()
         });
@@ -111,7 +109,7 @@ mod tests {
     }
 
     #[test]
-    fn config_jobs_reuse_workers_before_results_are_collected() {
+    fn pooled_jobs_reuse_workers_before_results_are_collected() {
         let (tx, rx) = mpsc::channel();
         let limit = thread::available_parallelism().map_or(1, usize::from);
         let count = limit * 2;
@@ -121,7 +119,7 @@ mod tests {
         let mut ids = Vec::new();
         for i in 0..count {
             let (tx, gate) = (tx.clone(), gate.clone());
-            ids.push(jobs::start_config(move || {
+            ids.push(jobs::start_pooled(move || {
                 tx.send(thread::current().id()).unwrap();
                 drop(gate.lock());
                 i.to_string()
@@ -141,43 +139,43 @@ mod tests {
     }
 
     #[test]
-    fn a_config_panic_does_not_stop_the_queue() {
-        let failed = jobs::start_config(|| panic!("invalid config"));
-        let next = jobs::start_config(|| "done".to_owned());
+    fn a_panic_does_not_stop_the_pool() {
+        let failed = jobs::start_pooled(|| panic!("job failed"));
+        let next = jobs::start_pooled(|| "done".to_owned());
         assert_eq!(result(&failed), JOB_PANICKED);
         assert_eq!(result(&next), "done");
     }
 
     #[test]
-    fn collecting_the_last_config_releases_its_workers() {
+    fn collecting_the_last_result_releases_the_workers() {
         let other = jobs::start(|| "unrelated".to_owned());
-        let (id, exited) = start_watched_config(|| "done".to_owned());
+        let (id, exited) = start_watched_job(|| "done".to_owned());
         assert_eq!(result(&id), "done");
         assert_eq!(
             exited.try_recv(),
             Err(mpsc::TryRecvError::Disconnected),
-            "an idle config worker survived the batch"
+            "an idle worker survived the batch"
         );
         assert_eq!(result(&other), "unrelated");
     }
 
     #[test]
-    fn collecting_a_panicked_config_joins_its_worker() {
-        let (id, exited) = start_watched_config(|| panic!("invalid config"));
+    fn collecting_a_panicked_job_joins_its_worker() {
+        let (id, exited) = start_watched_job(|| panic!("job failed"));
         assert_eq!(result(&id), JOB_PANICKED);
         assert_eq!(exited.try_recv(), Err(mpsc::TryRecvError::Disconnected));
     }
 
     #[test]
-    fn config_workers_exit_with_unread_results() {
-        let (id, exited) = start_watched_config(|| "first".to_owned());
+    fn workers_exit_with_unread_results() {
+        let (id, exited) = start_watched_job(|| "first".to_owned());
         assert_eq!(
             exited.recv_timeout(Duration::from_secs(5)),
             Err(mpsc::RecvTimeoutError::Disconnected),
-            "a worker outlived the last config"
+            "a worker outlived the last job"
         );
 
-        let next = jobs::start_config(|| "next".to_owned());
+        let next = jobs::start_pooled(|| "next".to_owned());
         assert_eq!(result(&next), "next");
         assert_eq!(jobs::check(&id), "first");
     }
