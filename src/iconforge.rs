@@ -2,11 +2,8 @@ use crate::{byond::catch_panic, jobs, parallel};
 use iconforge::core::{gags, image_cache, spritesheet, spritesheet::SpritesheetResult};
 use std::sync::{PoisonError, RwLock, atomic::Ordering};
 
-// IconForge's cache_valid holds the sprite cache mutex during a Rayon loop.
-// Take this lock before dispatch so a worker cannot wait for its own mutex.
+// Jobs that need the cached DMIs and images hold a read lock. Only cleanup takes the write lock.
 static SPRITE_CACHE: RwLock<()> = RwLock::new(());
-// GAGS loads share the DMI cache, but can run alongside sprite validation.
-static CONFIG_LOADS: RwLock<()> = RwLock::new(());
 
 byond_fn!(fn iconforge_check(id) {
     Some(jobs::check(id))
@@ -21,8 +18,7 @@ byond_fn!(
 fn cleanup() -> &'static str {
     // A spritesheet needs its cached images between individual cache accesses.
     let cache = SPRITE_CACHE.try_write();
-    let configs = CONFIG_LOADS.try_write();
-    if cache.is_err() || configs.is_err() || image_cache::CACHE_ACTIVE.load(Ordering::SeqCst) > 0 {
+    if cache.is_err() || image_cache::CACHE_ACTIVE.load(Ordering::SeqCst) > 0 {
         return "Skipped, cache in use";
     }
 
@@ -47,19 +43,38 @@ fn shutdown_rejects_cache_work_before_waiting_for_a_spritesheet() {
     });
     started.recv_timeout(Duration::from_secs(5)).unwrap();
     assert_eq!(cleanup(), "Skipped, cache in use");
+    assert!(cache_valid("", "", "").contains("Input hash did not match"));
     assert_eq!(shutdown::poll("0"), "Timed out");
     assert_eq!(cache_valid("", "", ""), "SHUTTING DOWN");
     assert_eq!(generate("", "", "", "", "", ""), "SHUTTING DOWN");
     assert_eq!(load_gags_config("", "", ""), "SHUTTING DOWN");
     release
         .send(())
-        .expect("cache validation waited for the active job during shutdown");
+        .expect("cache validation waited for the active job");
     assert_eq!(shutdown::wait_for_shutdown(), "Ok");
     assert_eq!(jobs::check(&job), "done");
-    let config = CONFIG_LOADS.read().unwrap();
-    assert_eq!(cleanup(), "Skipped, cache in use");
-    drop(config);
     assert_eq!(cleanup(), "Ok");
+}
+
+#[cfg(test)]
+#[test]
+fn concurrent_cache_validation_does_not_deadlock() {
+    let sprites: Vec<_> = (0..2000)
+        .map(|i| format!(r#""{i}":{{"icon_file":"a.dmi","icon_state":"","transform":[]}}"#))
+        .collect();
+    let sprites = format!("{{{}}}", sprites.join(","));
+    // The xxh64_fixed hash of the JSON above makes validation traverse the sprites.
+    let hash = "63e59ac01998f0ea";
+    let ids: Vec<_> = (0..16)
+        .map(|_| {
+            let sprites = sprites.clone();
+            jobs::start(move || cache_valid(hash, "{}", &sprites))
+        })
+        .collect();
+    assert_eq!(crate::shutdown::wait_for_shutdown(), "Ok");
+    for id in ids {
+        assert!(jobs::check(&id).contains("more DMIs exist"));
+    }
 }
 
 fn response<E: std::fmt::Display>(result: crate::error::Result<Result<String, E>>) -> String {
@@ -122,11 +137,8 @@ byond_fn!(fn iconforge_generate_headless(file_path, sprites, flatten) {
 });
 
 fn cache_valid(input_hash: &str, dmi_hashes: &str, sprites: &str) -> String {
-    if let Err(error) = crate::shutdown::ensure_running() {
-        return error.to_string();
-    }
-    let _write = SPRITE_CACHE.write().unwrap_or_else(PoisonError::into_inner);
-    response(parallel::run(|| {
+    // IconForge holds the decoded sprite cache mutex across a parallel iterator.
+    response(parallel::run_alone(|| {
         spritesheet::cache_valid(input_hash, dmi_hashes, sprites)
     }))
 }
@@ -146,7 +158,7 @@ fn load_gags_config(config_path: &str, config_json: &str, config_icon_path: &str
     if let Err(error) = crate::shutdown::ensure_running() {
         return error.to_string();
     }
-    let _read = CONFIG_LOADS.read().unwrap_or_else(PoisonError::into_inner);
+    let _read = SPRITE_CACHE.read().unwrap_or_else(PoisonError::into_inner);
     response(catch_panic(|| {
         gags::load_gags_config(config_path, config_json, config_icon_path)
     }))
