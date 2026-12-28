@@ -88,6 +88,7 @@ pub fn poll(timeout_seconds: &str) -> &'static str {
     SHUTDOWN.with_borrow_mut(|current| {
         let shutdown = current.get_or_insert_with(Shutdown::begin);
         if let Some(ok) = shutdown.check() {
+            // The library can stay loaded across a reboot, so the next round must be able to start jobs.
             *current = None;
             #[cfg(feature = "jobs")]
             let ok = crate::jobs::finish_shutdown() && ok;
