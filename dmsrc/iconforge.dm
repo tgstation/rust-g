@@ -63,8 +63,8 @@
 #define rustg_iconforge_generate_headless(file_path, sprites, flatten) json_decode(RUSTG_CALL(RUST_G, "iconforge_generate_headless")(file_path, sprites, "[flatten]"))
 /// Returns the status of an async job_id, or its result if it is completed. See RUSTG_JOB DEFINEs.
 #define rustg_iconforge_check(job_id) RUSTG_CALL(RUST_G, "iconforge_check")("[job_id]")
-/// Call this after all spritesheet jobs finish.
-/// Returns "Ok" if rust-g clears the caches or "Skipped, cache in use" if a job still uses them.
+/// Clears all cached DMIs and images, freeing up memory.
+/// This should be used after spritesheets are done being generated.
 #define rustg_iconforge_cleanup RUSTG_CALL(RUST_G, "iconforge_cleanup")
 /// Takes in a set of hashes, generate inputs, and DMI filepaths, and compares them to determine cache validity.
 /// input_hash: xxh64 hash of "sprites" from the cache.
