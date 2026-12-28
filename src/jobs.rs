@@ -53,10 +53,7 @@ impl Jobs {
     // One thread per config can exhaust the address space of a 32-bit process.
     #[cfg(feature = "iconforge")]
     fn start_config(&mut self, f: impl FnOnce() -> Output + Send + 'static) -> io::Result<JobId> {
-        let (tx, rx) = flume::bounded(1);
-        self.config_queue.submit(Box::new(move || {
-            let _ = tx.send(f());
-        }))?;
+        let rx = self.config_queue.submit(f)?;
         Ok(self.register(rx, Worker::Config))
     }
 
