@@ -147,7 +147,7 @@ acreplace = ["aho-corasick"]
 batchnoise = ["dbpnoise"]
 cave_system_generator = ["rand", "rayon", "serde", "serde_json"]
 cellularnoise = ["rand", "rayon"]
-dmi = ["dep:dmi", "png", "image", "qrcode", "serde_repr"]
+dmi = ["dep:dmi", "png", "image", "qrcode", "serde", "serde_json", "serde_repr"]
 file = []
 git = ["gix", "chrono"]
 hash = [
@@ -199,6 +199,9 @@ rayon = ["dep:rayon", "once_cell"]
 allow_non_32bit = []
 
 [dev-dependencies]
+dmi = "0.5.1"
+image = { version = "0.25", default-features = false }
+rayon = "1.12"
 regex = "1"
 
 
