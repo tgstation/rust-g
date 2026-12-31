@@ -118,7 +118,9 @@ byond_fn!(fn iconforge_load_gags_config_async(config_path, config_json, config_i
     let config_path = config_path.to_owned();
     let config_json = config_json.to_owned();
     let config_icon_path = config_icon_path.to_owned();
-    Some(jobs::start(move || {
+    // Don't run this on Rayon. gags() waits for Rayon while it holds a cache lock,
+    // and a config load there could block on that lock and deadlock.
+    Some(jobs::start_pooled(move || {
         match catch_panic(|| gags::load_gags_config(&config_path, &config_json, &config_icon_path)) {
             Ok(o) => match o {
                 Ok(o) => o,

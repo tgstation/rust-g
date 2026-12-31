@@ -727,9 +727,15 @@
 	if(res != "OK")
 		world.log << "runtime error: Error loading GAGS config rsc/iconforge_gags_reference_config.json: [res]"
 
-	res = rustg_iconforge_load_gags_config("iconforge_gags_config", file2text("rsc/iconforge_gags_config.json"), "rsc/iconforge_tests.dmi")
+	var/job = rustg_iconforge_load_gags_config_async("iconforge_gags_config", file2text("rsc/iconforge_gags_config.json"), "rsc/iconforge_tests.dmi")
+	var/deadline = world.time + 100
+	res = rustg_iconforge_check(job)
+	while(res == RUSTG_JOB_NO_RESULTS_YET && world.time < deadline)
+		sleep(world.tick_lag)
+		res = rustg_iconforge_check(job)
 	if(res != "OK")
-		world.log << "runtime error: Error loading GAGS config rsc/iconforge_gags_config.json: [res]"
+		world.log << "runtime error: GAGS config job [job] returned [res]"
+		return
 
 	res = rustg_iconforge_gags("iconforge_gags_config", "#ffffff", "tmp/iconforge_gags_rustg.dmi")
 	if(res != "OK")
