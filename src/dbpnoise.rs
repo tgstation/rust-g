@@ -2,7 +2,7 @@ use crate::error::Result;
 use dbpnoise::gen_noise;
 
 byond_fn!(fn dbp_generate(seed, accuracy, stamp_size, world_size, lower_range, upper_range) {
-    gen_dbp_noise(seed, accuracy, stamp_size, world_size, lower_range, upper_range).ok()
+    crate::parallel::run(|| gen_dbp_noise(seed, accuracy, stamp_size, world_size, lower_range, upper_range)).flatten().ok()
 });
 
 fn gen_dbp_noise(

@@ -34,7 +34,7 @@ byond_fn!(fn cave_system_generator_generate(
         survival_limit: survival_limit.parse::<usize>().unwrap_or(4),
         edge_is_alive:  edge_is_alive.parse::<u8>().unwrap_or(0) != 0,
     };
-    generate_cave_system(width, height, prefabs_json, config).ok()
+    crate::parallel::run(|| generate_cave_system(width, height, prefabs_json, config)).flatten().ok()
 });
 
 // ─── Cell States ───────────────────────────────────────────────────────────────

@@ -127,10 +127,9 @@ fn start_job<F>(job: F) -> String
 where
     F: FnOnce() -> String + Send + 'static,
 {
-    match catch_panic(AssertUnwindSafe(|| jobs::start(job))) {
-        Ok(id) => id,
-        Err(error) => json!({ "status": "err", "data": error.to_string() }).to_string(),
-    }
+    catch_panic(AssertUnwindSafe(|| jobs::try_start(job)))
+        .flatten()
+        .unwrap_or_else(|error| json!({ "status": "err", "data": error.to_string() }).to_string())
 }
 
 fn close(handle: &str) -> Result<Json> {
@@ -269,4 +268,46 @@ fn respond(f: impl FnOnce() -> Result<Json>) -> String {
         Err(e) => json!({ "status": "err", "data": e.to_string() }),
     }
     .to_string()
+}
+
+#[cfg(test)]
+#[test]
+fn shutdown_preserves_queued_writes_and_their_results_after_close() {
+    use std::{sync::mpsc, time::Duration};
+
+    let opened = open(":memory:", "read_write", "").unwrap();
+    let handle = opened["handle"].as_str().unwrap();
+    let db = database(handle).unwrap();
+    execute_batch(&db, "CREATE TABLE t (v INTEGER)").unwrap();
+
+    let (release, wait) = mpsc::channel();
+    let writer = db.clone();
+    let id = start_job(move || {
+        respond(|| {
+            wait.recv_timeout(Duration::from_secs(5))?;
+            transaction(&writer, r#"[{"query":"INSERT INTO t VALUES (42)"}]"#)
+        })
+    });
+    let reader = db.clone();
+    let failed =
+        start_job(move || respond(|| run_query(&reader, "INSERT INTO missing VALUES (1)", "[]")));
+    close(handle).unwrap();
+    assert_eq!(crate::shutdown::poll("0"), "Timed out");
+    let late: Json = serde_json::from_str(&start_job(String::new)).unwrap();
+    assert_eq!(late["status"], "err");
+    release.send(()).unwrap();
+
+    assert_eq!(crate::shutdown::wait_for_shutdown(), "Ok");
+    assert_eq!(
+        serde_json::from_str::<Json>(&jobs::check(&id)).unwrap()["status"],
+        "ok"
+    );
+    assert_eq!(
+        serde_json::from_str::<Json>(&jobs::check(&failed)).unwrap()["status"],
+        "err"
+    );
+    assert_eq!(
+        run_query(&db, "SELECT v FROM t", "[]").unwrap()["rows"],
+        json!([[42]])
+    );
 }

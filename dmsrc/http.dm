@@ -7,6 +7,6 @@
 #define rustg_http_request_blocking(method, url, body, headers, options) RUSTG_CALL(RUST_G, "http_request_blocking")(method, url, body, headers, options)
 #define rustg_http_request_async(method, url, body, headers, options) RUSTG_CALL(RUST_G, "http_request_async")(method, url, body, headers, options)
 #define rustg_http_check_request(req_id) RUSTG_CALL(RUST_G, "http_check_request")(req_id)
-/// This is basically just `rustg_http_request_async` if you don't care about the response.
-/// This will either return "ok" or an error, as this does not create a job.
+/// Returns "ok" when the worker starts or an error message if the request cannot start.
+/// The caller gets no response. Shutdown still waits for the worker.
 #define rustg_http_request_fire_and_forget(method, url, body, headers, options) RUSTG_CALL(RUST_G, "http_request_fire_and_forget")(method, url, body, headers, options)

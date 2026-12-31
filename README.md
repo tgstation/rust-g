@@ -138,6 +138,10 @@ of the enabled modules. To use rust-g, copy-paste this file into your project.
 `rust_g.dm` can be configured by creating a `rust_g.config.dm`. See the comments
 at the top of `rust_g.dm` for details.
 
+Before rebooting or shutting down, call `rustg_shutdown_wait()` and check its
+result. Unloading rust-g while its workers are still running can crash the
+server. See the comments in `rust_g.dm` for details.
+
 ## Debugging
 
 ### Windows, Visual Studio Code

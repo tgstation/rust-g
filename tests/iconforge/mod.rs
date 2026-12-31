@@ -51,6 +51,7 @@ fn iconforge() {
     );
     let gags = Path::new("tests/dm/rsc/iconforge_gags_dm.dmi");
     compare(gags, &tmp.join("iconforge_gags_rustg.dmi"));
+    compare(gags, &tmp.join("iconforge_gags_shutdown.dmi"));
 
     if !differences.is_empty() {
         panic!(

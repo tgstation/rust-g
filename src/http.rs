@@ -39,7 +39,6 @@ byond_fn!(fn http_request_blocking(method, url, body, headers, options) {
     }
 });
 
-// Returns new job-id.
 byond_fn!(fn http_request_async(method, url, body, headers, options) {
     let req = match construct_request(method, url, body, headers, options) {
         Ok(r) => r,
@@ -60,10 +59,12 @@ byond_fn!(fn http_request_fire_and_forget(method, url, body, headers, options) {
         Err(e) => return Some(e.to_string())
     };
 
-    std::thread::spawn(move || {
-        let _ = req.req.send_bytes(&req.body); // discard result
-    });
-    Some("ok".to_owned())
+    Some(match jobs::start_background(move || {
+        let _ = req.req.send_bytes(&req.body);
+    }) {
+        Ok(()) => "ok".to_owned(),
+        Err(error) => error.to_string(),
+    })
 });
 
 // If the response can be deserialized -> success.
