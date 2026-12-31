@@ -81,7 +81,7 @@ hmac = { version = "0.13.0", optional = true }
 base32 = { version = "0.5.1", optional = true }
 qrcode = { version = "0.14.1", optional = true, features = ["image", "svg"]}
 zeroize = { version = "1.9", optional = true }
-iconforge = { version = "1.0.3", optional = true, features = ["spritesheet", "gags"] }
+iconforge = { version = "1.0.4", optional = true, features = ["spritesheet", "gags"] }
 
 [features]
 default = [

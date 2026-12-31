@@ -2038,9 +2038,9 @@ dependencies = [
 
 [[package]]
 name = "iconforge"
-version = "1.0.3"
+version = "1.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "06d414053550f1f0612f9c7504ff2487ba9a3d8528562143d4b69aff6300b67a"
+checksum = "33064f8c0866c171ca7d838b32257737b553e9a20b20e520155bf47351b06812"
 dependencies = [
  "clap",
  "dashmap",
@@ -2056,7 +2056,6 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
- "tracy_full",
  "twox-hash",
 ]
 
@@ -4333,27 +4332,6 @@ dependencies = [
  "thread_local",
  "tracing-core",
  "tracing-log",
-]
-
-[[package]]
-name = "tracy-client-sys"
-version = "0.30.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "08f4b6d2481c5e266e9def4c10e1680dbdfdd69523ed555a83d6675953a2785e"
-dependencies = [
- "cc",
- "windows-targets",
-]
-
-[[package]]
-name = "tracy_full"
-version = "1.14.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c7d95ead940b29ae7b88c3ba87af006dee6f6c009aee220f56873f81a979a973"
-dependencies = [
- "once_cell",
- "rustc_version",
- "tracy-client-sys",
 ]
 
 [[package]]
