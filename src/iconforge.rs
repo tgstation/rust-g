@@ -115,8 +115,7 @@ byond_fn!(fn iconforge_generate_headless(file_path, sprites, flatten) {
 });
 
 fn cache_valid(input_hash: &str, dmi_hashes: &str, sprites: &str) -> String {
-    // IconForge holds the decoded sprite cache mutex across a parallel iterator.
-    response(parallel::run_alone(|| {
+    response(parallel::run(|| {
         spritesheet::cache_valid(input_hash, dmi_hashes, sprites)
     }))
 }

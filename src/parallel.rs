@@ -33,10 +33,9 @@ struct Pool {
 }
 
 impl Pool {
-    fn build(threads: usize) -> Result<Self> {
+    fn build() -> Result<Self> {
         let mut workers = Workers::default();
         let rayon = rayon::ThreadPoolBuilder::new()
-            .num_threads(threads)
             .spawn_handler(|thread| {
                 let handle = Builder::new()
                     .name(format!("rust-g-rayon-{}", thread.index()))
@@ -61,21 +60,8 @@ where
     // A synchronous call from DM must not start another pool during shutdown.
     crate::shutdown::ensure_running()?;
     let guard = POOL.read().unwrap_or_else(PoisonError::into_inner);
-    // Zero lets Rayon choose the number of threads.
-    let pool = guard.get_or_try_init(|| Pool::build(0))?;
+    let pool = guard.get_or_try_init(Pool::build)?;
     pool.rayon.install(|| catch_panic(work))
-}
-
-/// Runs work that holds a lock during a Rayon loop.
-/// A worker that waits in the shared pool can start another job, which could need the same lock.
-#[cfg(feature = "iconforge")]
-pub fn run_alone<F, T>(work: F) -> Result<T>
-where
-    F: FnOnce() -> T + Send + UnwindSafe,
-    T: Send,
-{
-    crate::shutdown::ensure_running()?;
-    Pool::build(1)?.rayon.install(|| catch_panic(work))
 }
 
 pub fn idle() -> bool {
