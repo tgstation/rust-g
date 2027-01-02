@@ -11,6 +11,8 @@ mod error;
 
 #[cfg(feature = "jobs")]
 mod jobs;
+#[cfg(any(feature = "log", feature = "time"))]
+mod local_offset;
 
 #[cfg(feature = "acreplace")]
 pub mod acreplace;

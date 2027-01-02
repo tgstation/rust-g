@@ -17,11 +17,11 @@ use std::{
 };
 
 byond_fn!(fn dmi_strip_metadata(path) {
-    strip_metadata(path).err()
+    strip_metadata(path).err().map(|e| e.to_string())
 });
 
 byond_fn!(fn dmi_create_png(path, width, height, data) {
-    create_png(path, width, height, data).err()
+    create_png(path, width, height, data).err().map(|e| e.to_string())
 });
 
 byond_fn!(fn dmi_resize_png(path, width, height, resizetype) {
@@ -33,7 +33,7 @@ byond_fn!(fn dmi_resize_png(path, width, height, resizetype) {
         "triangle" => image::imageops::Triangle,
         _ => image::imageops::Nearest,
     };
-    resize_png(path, width, height, resizetype).err()
+    resize_png(path, width, height, resizetype).err().map(|e| e.to_string())
 });
 
 byond_fn!(fn dmi_icon_states(path) {
@@ -48,7 +48,7 @@ byond_fn!(fn dmi_read_metadata(path) {
 });
 
 byond_fn!(fn dmi_inject_metadata(path, metadata) {
-    inject_metadata(path, metadata).err()
+    inject_metadata(path, metadata).err().map(|e| e.to_string())
 });
 
 fn strip_metadata(path: &str) -> Result<()> {
