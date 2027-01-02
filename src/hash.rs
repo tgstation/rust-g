@@ -1,7 +1,9 @@
-use crate::error::{Error, Result};
+use crate::{
+    byond::GameThreadOnly,
+    error::{Error, Result},
+};
 use base64::Engine;
 use const_random::const_random;
-const XXHASH_SEED: u64 = const_random!(u64);
 use hmac::{Hmac, Mac};
 use md5::Md5;
 use rand::{Rng, RngExt, distr::Alphanumeric};
@@ -9,7 +11,6 @@ use rand_chacha::{ChaCha20Rng, rand_core::SeedableRng};
 use sha1::Sha1;
 use sha2::{Digest, Sha256, Sha512};
 use std::{
-    cell::RefCell,
     convert::TryInto,
     fs::File,
     hash::Hasher,
@@ -17,6 +18,8 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 use twox_hash::XxHash64;
+
+const XXHASH_SEED: u64 = const_random!(u64);
 
 const TOTP_DIGITS: usize = 6;
 const TOTP_STEP_SECONDS: u64 = 30;
@@ -129,29 +132,50 @@ byond_fn!(fn generate_totp_tolerance(algorithm, base32_seed, tolerance) {
 });
 
 pub fn string_hash(algorithm: &str, string: &str) -> Result<String> {
+    // Encode directly from the input slice instead of copying into a Vec first.
+    match algorithm {
+        "base64" => return Ok(base64::prelude::BASE64_STANDARD.encode(string.as_bytes())),
+        "base32_rfc4648" => {
+            return Ok(base32::encode(
+                base32::Alphabet::Rfc4648 { padding: false },
+                string.as_bytes(),
+            ));
+        }
+        "base32_rfc4648_pad" => {
+            return Ok(base32::encode(
+                base32::Alphabet::Rfc4648 { padding: true },
+                string.as_bytes(),
+            ));
+        }
+        _ => {}
+    }
     let mut hasher = HashDispatcher::new(algorithm)?;
     hasher.update(string);
     Ok(hasher.finish())
 }
 
 const BUFFER_SIZE: usize = 65536;
+
 // don't allocate another buffer every time we hash a file, just reuse the same buffer.
-thread_local!( static FILE_HASH_BUFFER: RefCell<[u8; BUFFER_SIZE]> = const { RefCell::new([0; BUFFER_SIZE]) } );
+static FILE_HASH_BUFFER: GameThreadOnly<[u8; BUFFER_SIZE]> = GameThreadOnly::new([0; BUFFER_SIZE]);
 
 pub fn file_hash(algorithm: &str, path: &str) -> Result<String> {
     let mut hasher = HashDispatcher::new(algorithm)?;
     let mut file = File::open(path)?;
 
-    FILE_HASH_BUFFER.with_borrow_mut(|buffer| {
-        loop {
-            let bytes_read = file.read(buffer)?;
-            if bytes_read == 0 {
-                break;
-            }
-            hasher.update(&buffer[..bytes_read]);
+    if let Ok(meta) = file.metadata() {
+        hasher.reserve(meta.len() as usize);
+    }
+
+    let buffer = unsafe { FILE_HASH_BUFFER.get_mut() };
+    loop {
+        let bytes_read = file.read(buffer)?;
+        if bytes_read == 0 {
+            break;
         }
-        Ok(hasher.finish())
-    })
+        hasher.update(&buffer[..bytes_read]);
+    }
+    Ok(hasher.finish())
 }
 
 /// Generates multiple TOTP codes from base32_seed, with time step +-tolerance
@@ -266,6 +290,15 @@ impl HashDispatcher {
             "base32_rfc4648_pad" => Ok(Self::Base32Pad(Vec::new())),
             "base64" => Ok(Self::Base64(Vec::new())),
             _ => Err(Error::InvalidAlgorithm),
+        }
+    }
+
+    fn reserve(&mut self, len: usize) {
+        match self {
+            HashDispatcher::Base32(buffer)
+            | HashDispatcher::Base32Pad(buffer)
+            | HashDispatcher::Base64(buffer) => buffer.reserve(len),
+            _ => {}
         }
     }
 

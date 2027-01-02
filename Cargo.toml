@@ -23,6 +23,7 @@ debug = true
 
 [dependencies]
 thiserror = "2.0"
+bstr = { version = "1.13", optional = true, default-features = false, features = ["std"] }
 flume = { version = "0.12", optional = true }
 chrono = { version = "0.4", optional = true }
 chrono-tz = { version = "0.10.4", optional = true, default-features = false }
@@ -82,6 +83,7 @@ base32 = { version = "0.5.1", optional = true }
 qrcode = { version = "0.14.1", optional = true, features = ["image", "svg"]}
 zeroize = { version = "1.9", optional = true }
 iconforge = { version = "1.0.3", optional = true, features = ["spritesheet", "gags"] }
+json-threat-protection = { version = "0.1", optional = true }
 
 [features]
 default = [
@@ -148,7 +150,7 @@ batchnoise = ["dbpnoise"]
 cave_system_generator = ["rand", "rayon", "serde", "serde_json"]
 cellularnoise = ["rand", "rayon"]
 dmi = ["dep:dmi", "png", "image", "qrcode", "serde", "serde_json", "serde_repr"]
-file = []
+file = ["bstr"]
 git = ["gix", "chrono"]
 hash = [
     "base32",
@@ -167,7 +169,7 @@ hash = [
 ]
 http = ["ureq", "serde", "serde_json", "once_cell", "jobs"]
 iconforge = ["dep:iconforge", "jobs", "serde_json"]
-json = ["serde", "serde_json"]
+json = ["json-threat-protection"]
 log = ["chrono", "chrono-tz"]
 sanitize = ["ammonia", "serde_json"]
 sound_len = ["symphonia"]

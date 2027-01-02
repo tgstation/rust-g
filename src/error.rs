@@ -110,9 +110,3 @@ impl From<Error> for String {
         error.to_string()
     }
 }
-
-impl From<Error> for Vec<u8> {
-    fn from(error: Error) -> Self {
-        error.to_string().into_bytes()
-    }
-}
